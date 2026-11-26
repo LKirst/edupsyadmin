@@ -77,6 +77,7 @@ class EdupsyadminTui(App[None]):
                 schools=self.schools,
                 columns=self.columns,
                 academic_years=self.academic_years,
+                active=self.active,
             )
             yield EditClient()
         yield Footer()
