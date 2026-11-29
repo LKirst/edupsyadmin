@@ -196,6 +196,7 @@ def test_get_clients_all(capsys, mock_config, mock_webuntis, tmp_path, monkeypat
         columns=None,
         academic_years=None,
         all_academic_years=True,
+        active=False,
     )
     get_clients_command.execute(args)
 
@@ -704,6 +705,7 @@ def test_get_clients_academic_years_filter(capsys, mock_config, tmp_path, monkey
         columns=None,
         academic_years=["2025/26"],
         all_academic_years=False,
+        active=False,
     )
     get_clients_command.execute(args)
 
@@ -749,6 +751,7 @@ def test_get_clients_all_academic_years(capsys, mock_config, tmp_path, monkeypat
         columns=None,
         academic_years=None,
         all_academic_years=True,
+        active=False,
     )
     get_clients_command.execute(args)
 
