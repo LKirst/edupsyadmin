@@ -3,8 +3,8 @@ import logging  # just for interaction with the sqlalchemy logger
 from datetime import date
 from typing import Any
 
-from sqlalchemy import create_engine, func, inspect, or_, select
-from sqlalchemy.orm import sessionmaker
+from sqlalchemy import ColumnElement, create_engine, func, inspect, or_, select
+from sqlalchemy.orm import Session, sessionmaker
 
 from edupsyadmin.api.client_view import ClientView
 from edupsyadmin.api.exceptions import ClientNotFoundError
@@ -42,6 +42,23 @@ class ClientsManager:
 
         logger.debug(f"created connection to database at {database_url}")
 
+    def _get_client_or_raise(
+        self,
+        session: Session,
+        client_id: int,
+    ) -> clients_db.Client:
+        """Retrieve a Client by ID from an active session or raise ClientNotFoundError.
+
+        :param session: The active SQLAlchemy session.
+        :param client_id: Primary key of the client to retrieve.
+        :return: The loaded Client ORM instance.
+        :raises ClientNotFoundError: If no client with the given client_id exists.
+        """
+        client = session.get(clients_db.Client, client_id)
+        if client is None:
+            raise ClientNotFoundError(client_id)
+        return client
+
     def add_client(self, **client_data: Any) -> int:
         logger.debug("trying to add client")
         with self.Session() as session:
@@ -55,18 +72,14 @@ class ClientsManager:
     def get_decrypted_client(self, client_id: int) -> ClientRecord:
         logger.debug(f"trying to access client (client_id = {client_id})")
         with self.Session() as session:
-            client = session.get(clients_db.Client, client_id)
-            if client is None:
-                raise ClientNotFoundError(client_id)
+            client = self._get_client_or_raise(session, client_id)
             return ClientRecord.model_validate(client)
 
     def get_client_view(self, client_id: int) -> ClientView:
         """Get a ClientView for the given client_id."""
         logger.debug(f"trying to access client view (client_id = {client_id})")
         with self.Session() as session:
-            client = session.get(clients_db.Client, client_id)
-            if client is None:
-                raise ClientNotFoundError(client_id)
+            client = self._get_client_or_raise(session, client_id)
             return ClientView.model_validate(client)
 
     def get_clients_overview(
@@ -226,9 +239,7 @@ class ClientsManager:
     def delete_client(self, client_id: int) -> None:
         logger.debug(f"deleting client {client_id}")
         with self.Session() as session, session.begin():
-            client = session.get(clients_db.Client, client_id)
-            if not client:
-                raise ClientNotFoundError(client_id)
+            client = self._get_client_or_raise(session, client_id)
             session.delete(client)
 
     def get_total_count(self) -> int:
