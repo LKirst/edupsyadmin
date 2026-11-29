@@ -1,3 +1,14 @@
+## 10.3.0 (2026-11-29)
+
+### Feat
+
+- **api**: add filter for active clients
+
+### Refactor
+
+- **api**: refactor for readability
+- **api**: add get_client helper
+
 ## 10.2.2 (2026-11-26)
 
 ### Fix
