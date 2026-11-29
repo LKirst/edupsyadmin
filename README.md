@@ -136,6 +136,24 @@ See an overview of all clients in the database:
 edupsyadmin get-clients
 ```
 
+See only active clients in the database:
+
+```text
+edupsyadmin get-clients --active
+```
+
+Copy a client record to a new academic year:
+
+```text
+edupsyadmin copy-client 42 --to-academic-year 2026/27
+```
+
+Check which client files are due for document shredding:
+
+```text
+edupsyadmin check-shredding
+```
+
 Fill a PDF form for the database entry with `client_id=42`:
 
 ```text

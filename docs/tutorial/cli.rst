@@ -77,6 +77,34 @@ Nachteilsausgleich für die Schriftgröße und einen Zeitzuschlag von 25%.
 - Für Wahr/Falsch-Felder steht ``1`` für "wahr" und ``0`` für "falsch".
 
 
+Klienten für neues Schuljahr kopieren (``copy-client``)
+-------------------------------------------------------
+
+Wenn ein Klient auch im darauffolgenden Schuljahr weiter betreut wird, kann sein
+Datensatz mit ``copy-client`` in das neue Schuljahr kopiert werden.
+
+Standardmäßig werden dabei die Sitzungszähler (``min_sessions`` und
+``n_sessions``) auf ``0`` zurückgesetzt und das Schuljahr auf das aktuelle
+(oder das angegebene) Schuljahr gesetzt. Alle anderen Daten bleiben erhalten.
+
+**Beispiel:** Kopiere den Klienten mit der ID 1 in das Schuljahr 2026/27:
+
+.. code-block:: console
+
+    $ edupsyadmin copy-client 1 --to-academic-year 2026/27
+
+- ``client_id``: Die ID des Klienten, der kopiert werden soll.
+
+- ``--to-academic-year``: Das Ziel-Schuljahr (Standard: aktuelles Schuljahr).
+
+- ``--keep-sessions``: Behält die bisherigen Sitzungszähler bei, anstatt sie auf
+  ``0`` zurückzusetzen.
+
+.. code-block:: console
+
+    $ edupsyadmin copy-client 1 --keep-sessions
+
+
 Klienten anzeigen (``get-clients``)
 -----------------------------------
 
@@ -105,6 +133,13 @@ wird standardmäßig nur das aktuelle Schuljahr angezeigt.
 
         $ edupsyadmin get-clients --tui --all-academic-years
         $ edupsyadmin get-clients --tui --academic-years "2024/25" "2023/24"
+
+-   **Nur aktive Klienten**: Um nur aktive Fälle anzuzeigen (bei denen
+    ``case_active`` wahr ist), verwende die Option ``--active``.
+
+    .. code-block:: console
+
+        $ edupsyadmin get-clients --active
 
 -   **Gefilterte Daten exportieren**:
 
@@ -169,6 +204,57 @@ Löscht einen (oder mehrere) Klienten unwiderruflich aus der Datenbank.
 .. code-block:: console
 
     $ edupsyadmin delete-client 1 2
+
+Aktenvernichtung prüfen (``check-shredding``)
+---------------------------------------------
+
+Schulpsychologische Unterlagen unterliegen vorgeschriebenen
+Aufbewahrungsfristen (in der Regel 3 Jahre nach Verlassen der Schule). Der
+Befehl ``check-shredding`` durchsucht die Datenbank nach Klienten, deren
+Vernichtungsdatum erreicht oder überschritten ist.
+
+**Übersicht anzeigen:** Gibt eine formatierte Tabelle aller fälligen Klienten
+aus:
+
+.. code-block:: console
+
+    $ edupsyadmin check-shredding
+
+**Optionen:**
+
+- ``--as-of-date``: Prüft den Status zu einem bestimmten Stichtag im Format
+  ``YYYY-MM-DD`` (Standard: heutiges Datum).
+
+  .. code-block:: console
+
+      $ edupsyadmin check-shredding --as-of-date 2026-12-31
+
+- ``--show-unset``: Zeigt zusätzlich Klienten an, für die noch kein
+  Vernichtungsdatum berechnet werden konnte (z.B. weil keine Klassenstufe
+  hinterlegt ist).
+
+  .. code-block:: console
+
+      $ edupsyadmin check-shredding --show-unset
+
+- ``--schools``: Filtert die Prüfung nach bestimmten Schulen.
+
+  .. code-block:: console
+
+      $ edupsyadmin check-shredding --schools TutorialSchule
+
+- ``--out``: Exportiert das Ergebnis als CSV-Datei.
+
+  .. code-block:: console
+
+      $ edupsyadmin check-shredding --out shred_kandidaten.csv
+
+- ``--ids-only``: Gibt nur die IDs der fälligen Klienten aus (eine ID pro
+  Zeile):
+
+  .. code-block:: console
+
+      $ edupsyadmin check-shredding --ids-only
 
 Verschlüsselung aktualisieren (``rotate-key``)
 ----------------------------------------------

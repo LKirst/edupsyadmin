@@ -59,6 +59,13 @@ Angabe der gewünschten Schuljahre oder die Option ``--all-academic-years``.
 
     $ edupsyadmin tui --academic-years "2023/24" "2024/2025"
 
+Sollen beim Start nur aktive Klienten angezeigt werden, kann der Filter
+``--active`` übergeben werden:
+
+.. code-block:: console
+
+    $ edupsyadmin tui --active
+
 Navigation und Steuerung
 ------------------------
 

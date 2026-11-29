@@ -52,7 +52,9 @@ Fehlerquellen minimiert.
 
 edupsyadmin schätzt aus den gespeicherten Daten das Datum, an dem die Akten
 vernichtet werden können (3 Jahre nach Ende des Besuchs der Schule), sodass
-dieses Datum auf dem Mantelbogen vermerkt werden kann.
+dieses Datum auf dem Mantelbogen vermerkt werden kann. Über den Befehl
+``check-shredding`` lässt sich die Datenbank zudem gezielt nach fälligen
+Akten durchsuchen.
 
 Zu jedem mit edupsyadmin gespeicherten Fall kann ein
 Tätigkeitsbericht-Schlüsselbegriff und die Anzahl der auf den Fall verwendeten

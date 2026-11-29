@@ -25,11 +25,11 @@ Dies wird dir eine Übersicht über alle verfügbaren Optionen und Unterbefehle
 anzeigen. Im Beispiel unten, sind die möglichen Unterbefehle markiert.
 
 .. code-block:: console
-   :emphasize-lines: 10-25
+   :emphasize-lines: 10-28
 
     $ edupsyadmin --help
     usage: edupsyadmin [-h] [-v] [-w WARN]
-                   {create-documentation,delete-client,edit-config,flatten-pdfs,get-clients,info,mk-report,new-client,set-client,setup-demo,taetigkeitsbericht,tui} ...
+                   {check-shredding,copy-client,create-documentation,delete-client,edit-config,flatten-pdfs,get-clients,info,mk-report,new-client,rotate-key,set-client,setup-demo,taetigkeitsbericht,tui} ...
 
     options:
       -h, --help            show this help message and exit
@@ -37,7 +37,9 @@ anzeigen. Im Beispiel unten, sind die möglichen Unterbefehle markiert.
       -w, --warn WARN       logger warning level [WARN]
 
     subcommands:
-      {create-documentation,delete-client,edit-config,flatten-pdfs,get-clients,info,mk-report,new-client,set-client,setup-demo,taetigkeitsbericht,tui}
+      {check-shredding,copy-client,create-documentation,delete-client,edit-config,flatten-pdfs,get-clients,info,mk-report,new-client,rotate-key,set-client,setup-demo,taetigkeitsbericht,tui}
+        check-shredding     Check database for clients due for document shredding
+        copy-client         Copy a client to an academic year
         create-documentation
                             Fill a pdf form or a text file with a liquid template
         delete-client       Delete a client in the database
@@ -47,9 +49,11 @@ anzeigen. Im Beispiel unten, sind die möglichen Unterbefehle markiert.
         info                Get useful information for debugging
         mk-report           Create a report for a given test type.
         new-client          Add a new client
+        rotate-key          Re-encrypt all data with the current primary key
         set-client          Change values for one or more clients
-        setup-demo          Create a sandboxed demo environment.
-        taetigkeitsbericht  Create a PDF output for the Taetigkeitsbericht (experimental)
+        setup-demo          Create a sandboxed demo environment
+        taetigkeitsbericht  Create a PDF output for the Taetigkeitsbericht
+                            (experimental)
         tui                 Start the TUI
 
 
