@@ -18,6 +18,99 @@ from edupsyadmin.core.config import config
 from edupsyadmin.core.logger import logger
 from edupsyadmin.db import clients as clients_db
 
+# Query column configurations for client overview
+DEFAULT_OVERVIEW_BASE_COLUMNS: tuple[str, ...] = (
+    "client_id",
+    "case_active",
+    "last_name_encr",
+    "first_name_encr",
+    "class_name_encr",
+)
+
+DEFAULT_OVERVIEW_EXTRA_COLUMNS: tuple[str, ...] = (
+    "school",
+    "notenschutz",
+    "nachteilsausgleich",
+    "lrst_diagnosis_encr",
+    "keyword_taet_encr",
+)
+
+OVERVIEW_YIELD_PER: int = 100
+SHREDDING_YIELD_PER: int = 100
+
+# Names of all keyword arguments accepted by Client.__init__ (excluding self
+# and primary key). copy_client() uses them to find out which attributes of an
+# existiung client have to be passed to the constructor to create a copy.
+_CLIENT_INIT_PARAMS: frozenset[str] = frozenset(
+    k
+    for k in py_inspect.signature(clients_db.Client.__init__).parameters
+    if k not in ("self", "client_id")
+)
+
+
+def _resolve_overview_columns(
+    columns: list[str] | str | None,
+    colmap: dict[str, Any],
+) -> list[str]:
+    """Resolve and validate requested overview columns into an ordered list of names.
+
+    :param columns: Columns requested by caller ("all", list, single str, or None).
+    :param colmap: Mapping of available column names to SQLAlchemy column attributes.
+    :return: Ordered, deduplicated list of column names including base columns.
+    :raises ValueError: If any specified extra column name is not in colmap.
+    """
+    if columns in ("all", ["all"]):
+        return list(colmap.keys())
+
+    if columns is None or (isinstance(columns, list) and not columns):
+        extras = list(DEFAULT_OVERVIEW_EXTRA_COLUMNS)
+    elif isinstance(columns, str):
+        extras = [columns]
+    else:
+        extras = list(columns)
+
+    invalid = set(extras) - set(colmap.keys())
+    if invalid:
+        allowed = ", ".join(sorted(colmap.keys()))
+        raise ValueError(
+            f"Invalid column names: {', '.join(sorted(invalid))}. Allowed: {allowed}",
+        )
+
+    # Merge base + extras, de-duplicating while preserving order
+    return list(dict.fromkeys((*DEFAULT_OVERVIEW_BASE_COLUMNS, *extras)))
+
+
+def _build_overview_conditions(
+    nta_nos: bool = False,
+    schools: list[str] | None = None,
+    academic_years: list[str] | str | None = None,
+    active: bool = False,
+) -> list[ColumnElement[bool]]:
+    """Build SQLAlchemy where conditions for the clients overview query.
+
+    :param nta_nos: Whether to filter for clients with Notenschutz or NTA.
+    :param schools: Optional list of school names to filter by.
+    :param academic_years: Academic year(s) to filter by, or "all" for no filter.
+    :param active: Whether to filter only active cases.
+    :return: List of SQLAlchemy binary expressions to apply as WHERE filters.
+    """
+    conditions: list[ColumnElement[bool]] = []
+    if nta_nos:
+        conditions.append(
+            or_(
+                clients_db.Client.notenschutz.is_(True),
+                clients_db.Client.nachteilsausgleich.is_(True),
+            ),
+        )
+    if schools:
+        conditions.append(clients_db.Client.school.in_(schools))
+    if academic_years and academic_years not in ("all", ["all"]):
+        years = [academic_years] if isinstance(academic_years, str) else academic_years
+        conditions.append(clients_db.Client.record_academic_year.in_(years))
+    if active:
+        conditions.append(clients_db.Client.case_active.is_(True))
+    return conditions
+
 
 class ClientsManager:
     def __init__(
@@ -92,74 +185,24 @@ class ClientsManager:
     ) -> list[dict[str, Any]]:
         logger.debug("trying to query client data for overview")
 
-        # Always-present base columns
-        required_columns = [
-            "client_id",
-            "case_active",
-            "last_name_encr",
-            "first_name_encr",
-            "class_name_encr",
-        ]
-
-        if columns in ("all", ["all"]):
-            final_columns = list(self._colmap.keys())
-        else:
-            # Defaults for extra columns when none provided
-            default_extras = [
-                "school",
-                "notenschutz",
-                "nachteilsausgleich",
-                "lrst_diagnosis_encr",
-                "keyword_taet_encr",
-            ]
-
-            if columns is None or (isinstance(columns, list) and not columns):
-                extras = default_extras
-            elif isinstance(columns, str):
-                extras = [columns]
-            else:
-                extras = columns
-
-            # Validate extras against available columns
-            invalid = set(extras) - set(self._colmap.keys())
-            if invalid:
-                allowed = ", ".join(sorted(self._colmap.keys()))
-                raise ValueError(
-                    f"Invalid column names: {', '.join(sorted(invalid))}. "
-                    f"Allowed: {allowed}",
-                )
-
-            # Merge required + extras, de-duplicate while preserving order
-            final_columns = list(dict.fromkeys(required_columns + extras))
-
-        # Build SELECT
+        final_columns = _resolve_overview_columns(columns, self._colmap)
         selected_cols = [self._colmap[name].label(name) for name in final_columns]
         stmt = select(*selected_cols)
 
-        # Optional filters
-        conditions = []
-        if nta_nos:
-            conditions.append(
-                or_(
-                    clients_db.Client.notenschutz.is_(True),
-                    clients_db.Client.nachteilsausgleich.is_(True),
-                ),
-            )
-        if schools:
-            conditions.append(clients_db.Client.school.in_(schools))
-        if academic_years and academic_years not in ("all", ["all"]):
-            if isinstance(academic_years, str):
-                academic_years = [academic_years]
-            conditions.append(
-                clients_db.Client.record_academic_year.in_(academic_years)
-            )
-        if active:
-            conditions.append(clients_db.Client.case_active.is_(True))
+        conditions = _build_overview_conditions(
+            nta_nos=nta_nos,
+            schools=schools,
+            academic_years=academic_years,
+            active=active,
+        )
         if conditions:
             stmt = stmt.where(*conditions)
 
         with self.Session() as session:
-            result = session.execute(stmt, execution_options={"yield_per": 100})
+            result = session.execute(
+                stmt,
+                execution_options={"yield_per": OVERVIEW_YIELD_PER},
+            )
             return [dict(row) for row in result.mappings()]
 
     def copy_client(
@@ -180,26 +223,20 @@ class ClientsManager:
             f"to academic year {target_academic_year}",
         )
         with self.Session() as session:
-            client = session.get(clients_db.Client, client_id)
-            if client is None:
-                raise ClientNotFoundError(client_id)
+            with session.begin():
+                client = self._get_client_or_raise(session, client_id)
+                data: dict[str, Any] = {
+                    k: getattr(client, k)
+                    for k in _CLIENT_INIT_PARAMS
+                    if hasattr(client, k)
+                }
+                data["record_academic_year"] = target_academic_year
+                if reset_sessions:
+                    data["min_sessions"] = 0
+                    data["n_sessions"] = 0
 
-            init_params = set(
-                py_inspect.signature(clients_db.Client.__init__).parameters.keys(),
-            )
-            data: dict[str, Any] = {
-                k: getattr(client, k)
-                for k in init_params
-                if k not in ("self", "client_id") and hasattr(client, k)
-            }
-            data["record_academic_year"] = target_academic_year
-            if reset_sessions:
-                data["min_sessions"] = 0
-                data["n_sessions"] = 0
-
-            new_client = clients_db.Client(**data)
-            session.add(new_client)
-            session.commit()
+                new_client = clients_db.Client(**data)
+                session.add(new_client)
 
             logger.info(
                 f"copied client {client_id} to {new_client.client_id} "
@@ -208,12 +245,18 @@ class ClientsManager:
             return new_client.client_id
 
     def edit_client(self, client_ids: list[int], new_data: dict[str, Any]) -> None:
+        """Batch update attributes across one or more client records.
+
+        :param client_ids: List of client IDs to update.
+        :param new_data: Dictionary mapping Client attribute names to new values.
+        :raises ValueError: If new_data contains any unrecognized attribute keys.
+        """
         logger.debug(f"editing clients (ids = {client_ids})")
 
         # Validate keys
         invalid_keys = set(new_data.keys()) - self._valid_keys
         if invalid_keys:
-            raise ValueError(f"Invalid keys found: {', '.join(invalid_keys)}")
+            raise ValueError(f"Invalid keys found: {', '.join(sorted(invalid_keys))}")
 
         with self.Session() as session, session.begin():
             stmt = select(clients_db.Client).where(
@@ -246,9 +289,8 @@ class ClientsManager:
         """Get the total number of clients in the database."""
         logger.debug("querying total client count from database")
         with self.Session() as session:
-            return (
-                session.scalar(select(func.count()).select_from(clients_db.Client)) or 0
-            )
+            count = session.scalar(select(func.count()).select_from(clients_db.Client))
+            return count or 0
 
     def get_shredding_report(
         self,
@@ -279,7 +321,10 @@ class ClientsManager:
         unset_clients: list[ShreddingUnsetRecord] = []
 
         with self.Session() as session:
-            result = session.execute(stmt, execution_options={"yield_per": 100})
+            result = session.execute(
+                stmt,
+                execution_options={"yield_per": SHREDDING_YIELD_PER},
+            )
             for row in result:
                 shred_date = row.document_shredding_date_encr
                 if shred_date is None:
@@ -289,7 +334,7 @@ class ClientsManager:
                             record_academic_year=row.record_academic_year,
                             school=row.school,
                             class_name_encr=row.class_name_encr or "",
-                        )
+                        ),
                     )
                 elif shred_date <= cutoff:
                     due_clients.append(
@@ -298,11 +343,11 @@ class ClientsManager:
                             record_academic_year=row.record_academic_year,
                             school=row.school,
                             document_shredding_date_encr=shred_date,
-                        )
+                        ),
                     )
 
         due_clients.sort(
-            key=lambda c: (c.document_shredding_date_encr, c.school, c.client_id)
+            key=lambda c: (c.document_shredding_date_encr, c.school, c.client_id),
         )
         unset_clients.sort(key=lambda c: (c.school, c.client_id))
 
