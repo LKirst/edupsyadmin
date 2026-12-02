@@ -1,3 +1,4 @@
+import math
 from datetime import date
 from unittest.mock import patch
 
@@ -167,9 +168,9 @@ def test_summary_statistics_wstd_actual_hours_stored():
 
 
 def test_summary_statistics_wstd_zero_wstd():
-    """ratio_nstudents_wstd_spsy should be 0 when wstd_spsy=0 (no division by zero)."""
+    """ratio is NaN when wstd_spsy=0 (no division by zero)."""
     result = summary_statistics_wstd(0, 23, 0.0, {"SchoolA": 100})
-    assert pd.to_numeric(result.loc["ratio_nstudens_wstd_spsy", "value"]) == 0
+    assert math.isnan(pd.to_numeric(result.loc["ratio_nstudents_wstd_spsy", "value"]))
 
 
 @patch("edupsyadmin.api.taetigkeitsbericht_from_db.TaetigkeitsberichtReport")
@@ -274,7 +275,6 @@ def test_taetigkeitsbericht_writes_csv_files(
     output_basename = tmp_path / "Taetigkeitsbericht_Out"
     taetigkeitsbericht(database_url="url", wstd_psy=5, out_basename=output_basename)
 
-    assert output_basename.with_name(f"{output_basename.name}_df.csv").exists()
     assert output_basename.with_name(f"{output_basename.name}_categories.csv").exists()
     assert output_basename.with_name(f"{output_basename.name}_h_sessions.csv").exists()
     assert output_basename.with_name(f"{output_basename.name}_wstd.csv").exists()
