@@ -274,7 +274,7 @@ def _ap_stream_bytes_and_resources(
         return None
 
     try:  # because of the checks above, I know that n_obj is a  stream object
-        data = n_obj.get_data()  # ty: ignore[unresolved-attribute]
+        data = n_obj.get_data()  # ty: ignore[missing-attribute]
     except PyPdfError, TypeError, ValueError, KeyError, AttributeError:
         return None
 
