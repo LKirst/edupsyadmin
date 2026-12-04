@@ -1,3 +1,13 @@
+## 10.3.1 (2026-12-04)
+
+### Fix
+
+- **api**: pass --active filter from tui to overview code
+
+### Refactor
+
+- **taetigkeitsbericht**: vectorize categories, validate inputs, use logging
+
 ## 10.3.0 (2026-11-29)
 
 ### Feat
