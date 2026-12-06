@@ -21,6 +21,7 @@ _CLIENT_COLUMNS: Final[list[str]] = [
     "min_sessions",
     "n_sessions",
 ]
+NO_KEY_LABEL: Final[str] = "_no_taetigkeit_key"
 
 pd.set_option("display.precision", 1)
 
@@ -44,8 +45,14 @@ def add_categories_to_df(
     df: pd.DataFrame,
     category_colnm: str,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """
-    Process hierarchical categories and generate summary statistics.
+    """Process hierarchical categories and generate summary statistics.
+
+    Clients without a (non-blank) category key are collected in an extra
+    column named ``NO_KEY_LABEL`` so they appear in the summary as well.
+
+    :param df: Frame with ``h_sessions``, ``n_sessions`` and the category column.
+    :param category_colnm: Name of the column holding dot-separated keys.
+    :return: The input frame joined with per-category hours, and the summary.
     """
     # Identify all unique categories and their superordinate parents
     keys = df[category_colnm].astype("string").str.strip().replace("", pd.NA)
@@ -63,10 +70,14 @@ def add_categories_to_df(
         index=df.index,
     ).astype(bool)
 
+    # Rows without a key get their own column
+    membership[NO_KEY_LABEL] = keys.isna().to_numpy()
+    columns = [*sorted_categories, NO_KEY_LABEL]
+
     # For each category, create a column containing h_sessions if the row matches
     h_sessions = df["h_sessions"]
     categories_df = pd.DataFrame(
-        {cat: h_sessions.where(membership[cat]) for cat in sorted_categories},
+        {col: h_sessions.where(membership[col]) for col in columns},
     )
 
     # Create summary DataFrame
