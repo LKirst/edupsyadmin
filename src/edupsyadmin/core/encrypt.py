@@ -1,6 +1,8 @@
 import base64
 import json
+import logging
 import os
+import time
 from pathlib import Path
 from typing import Final
 
@@ -105,6 +107,25 @@ def _get_legacy_keys(uid: str, username: str) -> list[bytes]:
     return [key_data.encode("utf-8")]
 
 
+def _get_keyring_password(
+    service: str,
+    username: str,
+    *,
+    debug_enabled: bool,
+) -> str | None:
+    """Fetch a keyring secret and log lookup duration when debug logging is enabled."""
+    if not debug_enabled:
+        return keyring.get_password(service, username)
+    start = time.perf_counter()
+    value = keyring.get_password(service, username)
+    logger.debug(
+        "Keyring get_password('%s') took %.3fs.",
+        service,
+        time.perf_counter() - start,
+    )
+    return value
+
+
 def get_keys_from_keyring(uid: str, username: str) -> list[bytes]:
     """
     Retrieves a list of base64-encoded encryption keys from the keyring.
@@ -112,8 +133,22 @@ def get_keys_from_keyring(uid: str, username: str) -> list[bytes]:
     This functions supports versioned keys (new format) and falls back to
     legacy formats (JSON list or single string) if versioned keys are not found.
     """
+    debug_enabled = logger.isEnabledFor(logging.DEBUG)
+    total_start = time.perf_counter() if debug_enabled else 0.0
+    if debug_enabled:
+        backend = keyring.get_keyring()
+        logger.debug(
+            "Using keyring backend '%s' (resolved in %.3fs).",
+            backend.__class__.__name__,
+            time.perf_counter() - total_start,
+        )
+
     try:
-        count_str = keyring.get_password(f"{uid}_key_count", username)
+        count_str = _get_keyring_password(
+            f"{uid}_key_count",
+            username,
+            debug_enabled=debug_enabled,
+        )
         if not count_str:
             # Fallback to legacy format
             return _get_legacy_keys(uid, username)
@@ -121,7 +156,11 @@ def get_keys_from_keyring(uid: str, username: str) -> list[bytes]:
         count = int(count_str)
         keys = []
         for idx in range(count):
-            key_str = keyring.get_password(f"{uid}_key_{idx}", username)
+            key_str = _get_keyring_password(
+                f"{uid}_key_{idx}",
+                username,
+                debug_enabled=debug_enabled,
+            )
             if key_str:
                 keys.append(key_str.encode("utf-8"))
     except (KeyringError, ValueError) as e:
@@ -129,6 +168,12 @@ def get_keys_from_keyring(uid: str, username: str) -> list[bytes]:
         return []
     else:
         return keys
+    finally:
+        if debug_enabled:
+            logger.debug(
+                "Finished get_keys_from_keyring in %.3fs.",
+                time.perf_counter() - total_start,
+            )
 
 
 def set_keys_in_keyring(uid: str, username: str, keys: list[bytes]) -> None:

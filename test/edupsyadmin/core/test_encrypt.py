@@ -1,7 +1,9 @@
 """Test suite for the core.encrypt module."""
 
 import contextlib
+import logging
 import os
+import time
 from pathlib import Path
 
 import keyring
@@ -235,3 +237,47 @@ def test_delete_legacy_key_keyring_error(monkeypatch):
     monkeypatch.setattr(keyring, "delete_password", mock_delete_password)
     # Should log warning and not crash
     delete_legacy_key_from_keyring("uid", "user")
+
+
+def test_get_keys_from_keyring_logs_timing_at_debug(
+    caplog: pytest.LogCaptureFixture,
+    generated_key_list: list[bytes],
+) -> None:
+    set_keys_in_keyring(TEST_UID, TEST_USER, generated_key_list)
+    caplog.clear()
+    with caplog.at_level(logging.DEBUG, logger="edupsyadmin"):
+        keys = get_keys_from_keyring(TEST_UID, TEST_USER)
+
+    assert keys == generated_key_list
+    messages = [record.getMessage() for record in caplog.records]
+    assert any("Using keyring backend 'Keyring'" in msg for msg in messages)
+    assert any(
+        f"Keyring get_password('{TEST_UID}_key_count') took " in msg for msg in messages
+    )
+    assert any(
+        f"Keyring get_password('{TEST_UID}_key_0') took " in msg for msg in messages
+    )
+    assert any("Finished get_keys_from_keyring in " in msg for msg in messages)
+    for key in generated_key_list:
+        assert key.decode("utf-8") not in "\n".join(messages)
+
+
+def test_get_keys_from_keyring_skips_timing_above_debug(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    generated_key_list: list[bytes],
+) -> None:
+    set_keys_in_keyring(TEST_UID, TEST_USER, generated_key_list)
+    caplog.clear()
+
+    def fail_if_called(*args: object, **kwargs: object) -> object:
+        raise AssertionError("Timing/backend inspection should not run above DEBUG")
+
+    monkeypatch.setattr(time, "perf_counter", fail_if_called)
+    monkeypatch.setattr(keyring, "get_keyring", fail_if_called)
+
+    with caplog.at_level(logging.WARNING, logger="edupsyadmin"):
+        keys = get_keys_from_keyring(TEST_UID, TEST_USER)
+
+    assert keys == generated_key_list
+    assert caplog.records == []
