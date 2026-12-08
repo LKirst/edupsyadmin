@@ -1,3 +1,18 @@
+## 10.4.0 (2026-12-08)
+
+### Feat
+
+- **taetigkeitsbericht**: also show count for clients without a taetigkeitsbericht keyword
+
+### Fix
+
+- **setup-demo**: make sure setup-demo doesn't touch the real config or db
+- **shellscripts**: update shellscripts to reflect new api
+
+### Perf
+
+- **encrypt**: time the key retrieval if logging level is debug
+
 ## 10.3.1 (2026-12-04)
 
 ### Fix
