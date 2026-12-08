@@ -53,12 +53,15 @@ def setup_demo() -> None:
 
     # Load the new demo config
     config.load(demo_config_path)
+    config.core.config = str(demo_config_path)
 
     # Define demo password
     demo_password = "edupsyadmin-demo-password"
 
-    # Run migrations for the demo database FIRST to create the metadata table and salt
-    upgrade_db(demo_db_url)
+    # Run migrations for the demo database FIRST to create the metadata table and salt.
+    # Pass the unlinked demo_salt_path so the metadata migration does not fall back
+    # to DEFAULT_SALT_PATH if a legacy salt.txt exists, generating a fresh DB salt.
+    upgrade_db(demo_db_url, salt_path=demo_salt_path)
 
     # Set an encryption key for the demo user
     # Check if a key already exists

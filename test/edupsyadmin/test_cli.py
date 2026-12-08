@@ -39,6 +39,7 @@ from edupsyadmin.core.config import config
 from edupsyadmin.core.encrypt import (
     encr,
     get_keys_from_keyring,
+    get_salt_from_db,
     set_keys_in_keyring,
 )
 from edupsyadmin.core.logger import Logger
@@ -793,6 +794,48 @@ def test_taetigkeitsbericht_academic_year_arg(
     assert call_kwargs is not None
     # academic_years should be ["2025/26"] (wrapped from the single string)
     assert call_kwargs.kwargs.get("academic_years") == ["2025/26"]
+
+
+def test_setup_demo_does_not_touch_real_config(tmp_path, monkeypatch):
+    """Test that setup-demo does not read, create, or modify real config/DB/salt."""
+    real_dir = tmp_path / "real"
+    real_dir.mkdir()
+    real_config = real_dir / "config.yml"
+    # Current versions store the salt in the DB, but the metadata migration
+    # still falls back to DEFAULT_SALT_PATH if no salt_path is passed to
+    # upgrade_db(). Create a legacy salt.txt here to verify setup-demo ignores it.
+    real_salt = real_dir / "salt.txt"
+    real_salt_bytes = b"0123456789abcdef"
+    real_salt.write_bytes(real_salt_bytes)
+    real_db = real_dir / "edupsyadmin.db"
+    real_db_url = f"sqlite:///{real_db}"
+
+    monkeypatch.setattr("edupsyadmin.cli.DEFAULT_CONFIG_PATH", real_config)
+    monkeypatch.setattr("edupsyadmin.cli.DEFAULT_SALT_PATH", real_salt)
+    monkeypatch.setattr("edupsyadmin.cli.DEFAULT_DB_URL", real_db_url)
+    monkeypatch.setattr("edupsyadmin.core.paths.DEFAULT_SALT_PATH", real_salt)
+
+    demo_dir = tmp_path / "demo"
+    demo_dir.mkdir()
+    monkeypatch.chdir(demo_dir)
+
+    # 1. Real config and real DB do not exist yet
+    assert main(["setup-demo"]) == 0
+    assert not real_config.exists()
+    assert not real_db.exists()
+    assert (demo_dir / "demo-config.yml").is_file()
+    assert (demo_dir / "demo.db").is_file()
+    assert get_salt_from_db("sqlite:///demo.db") != real_salt_bytes
+
+    clients = managers.ClientsManager("sqlite:///demo.db").get_clients_overview()
+    assert len(clients) == 3  # noqa: PLR2004
+
+    # 2. Existing real config (even invalid/incomplete) is neither read nor modified
+    original_content = "# untouched real config\n"
+    real_config.write_text(original_content, encoding="utf-8")
+    assert main(["setup-demo"]) == 0
+    assert real_config.read_text(encoding="utf-8") == original_content
+    assert not real_db.exists()
 
 
 # Make the script executable.

@@ -246,29 +246,35 @@ def main(argv: list[str] | None = None) -> int:
     """
     args = _args(argv)
 
-    # Migrate versioned paths to stable paths if necessary
-    if args.database_url.startswith("sqlite:///"):
-        db_path = normalize_path(args.database_url.removeprefix("sqlite:///"))
+    if args.command_name == "setup-demo":
+        # setup-demo creates its own demo config and database, so skip normal
+        # config, migration, username/uid, encryption, and DB bootstrap steps.
+        logger.stop()
+        logger.start(args.warn or "INFO")
     else:
-        db_path = Path(args.database_url)
+        # Migrate versioned paths to stable paths if necessary
+        if args.database_url.startswith("sqlite:///"):
+            db_path = normalize_path(args.database_url.removeprefix("sqlite:///"))
+        else:
+            db_path = Path(args.database_url)
 
-    migrate_to_stable_paths(
-        config_file=args.config_path,
-        salt_file=args.salt_path,
-        db_file=db_path,
-    )
+        migrate_to_stable_paths(
+            config_file=args.config_path,
+            salt_file=args.salt_path,
+            db_file=db_path,
+        )
 
-    _handle_config_and_logging(args)
+        _handle_config_and_logging(args)
 
-    if (result := _determine_app_username(args)) != 0:
-        return result
+        if (result := _determine_app_username(args)) != 0:
+            return result
 
-    _determine_app_uid(args)
+        _determine_app_uid(args)
 
-    _setup_app_encryption(args)
+        _setup_app_encryption(args)
 
-    if (result := _run_db_migrations(args)) != 0:
-        return result
+        if (result := _run_db_migrations(args)) != 0:
+            return result
 
     command = args.command
     logger.debug(f"Executing command: {args.command_name}")
