@@ -1,6 +1,6 @@
 from datetime import date
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, PropertyMock, patch
 
 # NOTE: Running these TUI tests interferes with `caplog` in subsequent tests.
 # Textual (or the app initialization) appears to redirect or capture logging
@@ -8,8 +8,9 @@ from unittest.mock import MagicMock
 # logger in later tests within the same test session.
 # If you see failing `caplog` assertions, try running the failing test in isolation.
 import pytest
-from textual.widgets import Checkbox, Input
+from textual.widgets import Checkbox, Input, Static
 
+from edupsyadmin.api.client_view import ClientView
 from edupsyadmin.api.types import ClientRecord
 from edupsyadmin.tui.edit_client import EditClient, _get_empty_client_dict
 from edupsyadmin.tui.edit_client_app import EditClientApp
@@ -62,7 +63,13 @@ def test_initial_layout_existing_client(
         while not pilot.app.query(Input):
             await pilot.pause(0.01)
 
-    assert snap_compare(app, run_before=run_before, terminal_size=TERMINAL_SIZE)
+    with patch.object(
+        ClientView,
+        "today_date",
+        new_callable=PropertyMock,
+        return_value=date(2026, 12, 17),
+    ):
+        assert snap_compare(app, run_before=run_before, terminal_size=TERMINAL_SIZE)
 
 
 def test_initial_layout_new_client(snap_compare, mock_config):
@@ -286,3 +293,61 @@ async def test_keyword_taet_encr_input_has_suggester(mock_config: Any) -> None:
         # Test segment match: 'ink' should match 'ppb.inkl'
         suggestion = await input_widget.suggester.get_suggestion("ink")
         assert suggestion == "ppb.inkl"
+
+
+@pytest.mark.asyncio
+async def test_header_shows_age_when_birthday_set(mock_config: Any) -> None:
+    """Header should display current age next to client_id when birthday is set."""
+    local_mock_manager = MagicMock()
+    local_mock_manager.get_decrypted_client.return_value = ClientRecord(
+        client_id=7,
+        birthday_encr=date(2010, 5, 1),
+    )
+    app = EditClientApp(clients_manager=local_mock_manager, client_id=7)
+
+    with patch.object(
+        ClientView,
+        "today_date",
+        new_callable=PropertyMock,
+        return_value=date(2026, 12, 17),
+    ):
+        async with app.run_test(size=TERMINAL_SIZE) as pilot:
+            await pilot.pause()
+            while not pilot.app.query(Input):
+                await pilot.pause(0.01)
+
+            header = pilot.app.query_one("#edit-client-header", expect_type=Static)
+            assert str(header.content) == "Daten für client_id: 7 (Alter: 16 Jahre)"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("client_id", "record", "expected_header"),
+    [
+        (None, None, "Daten für einen neuen Klienten"),
+        (
+            7,
+            ClientRecord(client_id=7, birthday_encr=None),
+            "Daten für client_id: 7",
+        ),
+    ],
+    ids=["new_client", "existing_without_birthday"],
+)
+async def test_header_without_birthday_does_not_crash(
+    mock_config: Any,
+    client_id: int | None,
+    record: ClientRecord | None,
+    expected_header: str,
+) -> None:
+    """Header must render cleanly when birthday_encr is unset."""
+    local_mock_manager = MagicMock()
+    local_mock_manager.get_decrypted_client.return_value = record
+    app = EditClientApp(clients_manager=local_mock_manager, client_id=client_id)
+
+    async with app.run_test(size=TERMINAL_SIZE) as pilot:
+        await pilot.pause()
+        while not pilot.app.query(Input):
+            await pilot.pause(0.01)
+
+        header = pilot.app.query_one("#edit-client-header", expect_type=Static)
+        assert str(header.content) == expected_header

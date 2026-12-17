@@ -15,6 +15,7 @@ from edupsyadmin.utils.academic_year import (
     get_estimated_end_of_academic_year,
     get_this_academic_year_string,
 )
+from edupsyadmin.utils.datediff import calculate_age
 
 
 @lru_cache(maxsize=32)
@@ -189,6 +190,12 @@ class ClientView(ClientRecord):
     def birthday_de(self) -> str:
         """Geburtsdatum des Klienten im Format DD.MM.YYYY."""
         return self._date_to_german_string(self.birthday_encr)
+
+    @computed_field
+    @property
+    def current_age(self) -> int | None:
+        """Aktuelles Alter des Klienten in vollen Jahren."""
+        return calculate_age(self.birthday_encr, self.today_date)
 
     @computed_field
     @property

@@ -1,5 +1,5 @@
-from datetime import datetime
-from unittest.mock import patch
+from datetime import date, datetime
+from unittest.mock import PropertyMock, patch
 
 import pytest
 
@@ -142,3 +142,21 @@ def test_client_view_invalid_lrst_test_by(mock_get_subjects, mock_logger, mock_c
     mock_logger.error.assert_called()
     args, _ = mock_logger.error.call_args
     assert "Value for lrst_last_test_by must be in" in args[0]
+
+
+@patch("edupsyadmin.api.client_view._get_subjects")
+def test_client_view_current_age(mock_get_subjects, mock_config):
+    mock_get_subjects.return_value = "Math"
+    with patch.object(
+        ClientView,
+        "today_date",
+        new_callable=PropertyMock,
+        return_value=date(2026, 12, 17),
+    ):
+        with_birthday = ClientView.model_validate(
+            {"birthday_encr": date(2010, 5, 1), "school": "FirstSchool"}
+        )
+        assert with_birthday.current_age == 16  # noqa: PLR2004
+
+        without_birthday = ClientView.model_validate({"school": "FirstSchool"})
+        assert without_birthday.current_age is None

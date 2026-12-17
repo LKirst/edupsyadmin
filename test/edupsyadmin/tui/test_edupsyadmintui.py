@@ -1,10 +1,12 @@
 import asyncio
+from datetime import date
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock, PropertyMock, patch
 
 import pytest
-from textual.widgets import DataTable, Input
+from textual.widgets import DataTable, Input, Static
 
+from edupsyadmin.api.client_view import ClientView
 from edupsyadmin.api.types import ClientRecord
 from edupsyadmin.tui.edit_client import EditClient
 from edupsyadmin.tui.edupsyadmintui import EdupsyadminTui
@@ -89,6 +91,46 @@ async def test_select_client_populates_edit_form(
             "#first_name_encr", expect_type=Input
         )
         assert first_name_input.value == client_to_select.first_name_encr
+        header = edit_client_widget.query_one("#edit-client-header", expect_type=Static)
+        assert str(header.content) == "Daten für client_id: 2"
+
+
+@pytest.mark.asyncio
+async def test_select_client_header_shows_age(
+    mock_config: Any, mock_clients_manager: MagicMock
+) -> None:
+    """Selecting a client with a birthday shows current age in the header."""
+    client_data: dict[str, Any] = dict(zip(COLUMNS, ROWS[1], strict=False))
+    client_data["birthday_encr"] = date(2011, 3, 15)
+    client_to_select = ClientRecord.model_validate(client_data)
+    mock_clients_manager.get_decrypted_client.return_value = client_to_select
+
+    app = EdupsyadminTui(manager=mock_clients_manager)
+
+    with patch.object(
+        ClientView,
+        "today_date",
+        new_callable=PropertyMock,
+        return_value=date(2026, 12, 17),
+    ):
+        async with app.run_test() as pilot:
+            await pilot.pause()
+            table = pilot.app.query_one(DataTable)
+            while table.loading:
+                await pilot.pause(0.01)
+
+            table.action_cursor_down()
+            await pilot.press("enter")
+            await pilot.pause()
+
+            edit_client_widget = pilot.app.query_one(EditClient)
+            while edit_client_widget.client_id != client_to_select.client_id:
+                await pilot.pause(0.01)
+
+            header = edit_client_widget.query_one(
+                "#edit-client-header", expect_type=Static
+            )
+            assert str(header.content) == "Daten für client_id: 2 (Alter: 15 Jahre)"
 
 
 @pytest.mark.asyncio

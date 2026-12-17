@@ -18,6 +18,7 @@ from textual.widgets import (
 )
 from textual.widgets._select import NoSelection
 
+from edupsyadmin.api.client_view import ClientView
 from edupsyadmin.api.types import ClientRecord
 from edupsyadmin.core.config import config
 from edupsyadmin.core.enums import Gender, LrstDiagnosis, LrstTesterType
@@ -445,7 +446,9 @@ class EditClient(Container):
 
         header = self.query_one("#edit-client-header", Static)
         if self.client_id:
-            header.update(f"Daten für client_id: {self.client_id}")
+            age = ClientView.model_validate(data).current_age
+            age_suffix = f" (Alter: {age} Jahre)" if age is not None else ""
+            header.update(f"Daten für client_id: {self.client_id}{age_suffix}")
         else:
             header.update("Daten für einen neuen Klienten")
 
