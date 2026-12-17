@@ -126,6 +126,7 @@ class Client(Base):
     )
     lrst_last_test_date_encr: Mapped[date | None] = mapped_column(
         EncryptedDate,
+        nullable=False,
         doc=("Datum der letzten Testung im Zusammenhang einer Überprüfung von LRSt"),
     )
     lrst_last_test_by_encr: Mapped[str] = mapped_column(
