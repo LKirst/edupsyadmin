@@ -581,7 +581,12 @@ class TestManagers:
         client_data: ClientData,
     ) -> None:
         id_due = clients_manager.add_client(
-            **{**client_data, "first_name_encr": "DueClient", "school": "FirstSchool"}
+            **{
+                **client_data,
+                "first_name_encr": "DueClient",
+                "school": "FirstSchool",
+                "class_name_encr": "10a",
+            }
         )
         _set_shredding_date(clients_manager, id_due, date(2020, 7, 31))
 
@@ -590,6 +595,7 @@ class TestManagers:
                 **client_data,
                 "first_name_encr": "FutureClient",
                 "school": "FirstSchool",
+                "class_name_encr": "10a",
             }
         )
         _set_shredding_date(clients_manager, id_future, date(2099, 7, 31))
@@ -1038,7 +1044,9 @@ class TestClientValidation:
         assert clients_manager.get_decrypted_client(client_id).gender_encr == expected
 
     def test_class_name_parsing(
-        self, clients_manager: ClientsManager, client_data: ClientData
+        self,
+        clients_manager: ClientsManager,
+        client_data: ClientData,
     ) -> None:
         client_id = clients_manager.add_client(
             **{**client_data, "class_name_encr": "10a"}
@@ -1048,15 +1056,65 @@ class TestClientValidation:
         assert client.estimated_graduation_date_encr is not None
         assert client.document_shredding_date_encr is not None
 
-        # Test with no number in class_name_encr
-        # TODO: Raise a warning if no integer and no class_int override is set
-        client_id_2 = clients_manager.add_client(
-            **{**client_data, "class_name_encr": "Vorklasse"}
-        )
+        # Test with no number in class_name_encr: leaves dates unset and logs warning
+        with patch.object(app_logger, "warning") as mock_warning:
+            client_id_2 = clients_manager.add_client(
+                **{**client_data, "class_name_encr": "Vorklasse"}
+            )
         client2 = clients_manager.get_decrypted_client(client_id_2)
         assert client2.class_int_encr is None
         assert client2.estimated_graduation_date_encr is None
         assert client2.document_shredding_date_encr is None
+        assert any(
+            "Could not extract a grade integer" in str(call.args[0])
+            for call in mock_warning.call_args_list
+        )
+
+    @pytest.mark.parametrize("bad_class_name", ["G8 5a", "2026/5"])
+    def test_ambiguous_class_name_raises(
+        self,
+        clients_manager: ClientsManager,
+        client_data: ClientData,
+        bad_class_name: str,
+    ) -> None:
+        with pytest.raises(ValueError, match="Multiple numbers found"):
+            clients_manager.add_client(
+                **{**client_data, "class_name_encr": bad_class_name}
+            )
+
+    @pytest.mark.parametrize("bad_class_name", ["12a", "42ab"])
+    def test_out_of_range_class_name_raises(
+        self,
+        clients_manager: ClientsManager,
+        client_data: ClientData,
+        bad_class_name: str,
+    ) -> None:
+        with pytest.raises(ValueError, match="Ungültige Jahrgangsstufe"):
+            clients_manager.add_client(
+                **{
+                    **client_data,
+                    "school": "FirstSchool",  # end=11
+                    "class_name_encr": bad_class_name,
+                }
+            )
+
+    def test_class_int_override_allows_ambiguous_class_name(
+        self,
+        clients_manager: ClientsManager,
+        client_data: ClientData,
+    ) -> None:
+        client_id = clients_manager.add_client(
+            **{
+                **client_data,
+                "class_name_encr": "G8 5a",
+                "class_int_encr": 5,
+                "class_int_override": True,
+            }
+        )
+        client = clients_manager.get_decrypted_client(client_id)
+        assert client.class_int_encr == 5  # noqa: PLR2004
+        assert client.estimated_graduation_date_encr is not None
+        assert client.document_shredding_date_encr is not None
 
 
 class TestOverviewHelpers:

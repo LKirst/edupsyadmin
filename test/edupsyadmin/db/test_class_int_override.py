@@ -107,3 +107,18 @@ def test_class_int_reset_override(tmp_path):
         session.refresh(client)
         # Should be recalculated to 5
         assert client.class_int_encr == class_int_name
+
+
+@pytest.mark.parametrize("bad_grade", [-1, 14])
+def test_class_int_override_out_of_range_raises(bad_grade):
+    with pytest.raises(ValueError, match="Ungültige Jahrgangsstufe"):
+        Client(
+            school="test_school",
+            gender_encr="m",
+            class_name_encr="Vorklasse",
+            class_int_encr=bad_grade,
+            class_int_override=True,
+            first_name_encr="John",
+            last_name_encr="Doe",
+            birthday_encr=date(2010, 1, 1),
+        )

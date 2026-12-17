@@ -28,6 +28,7 @@ LRST_DIAG: frozenset[LrstDiagnosis] = frozenset(LrstDiagnosis)
 LRST_TEST_BY: frozenset[LrstTesterType] = frozenset(LrstTesterType)
 
 _ACADEMIC_YEAR_PATTERN: re.Pattern[str] = re.compile(r"^\d{4}/\d{2}$")
+MAX_GRADE = 13
 
 
 class SystemMetadata(Base):
@@ -487,10 +488,7 @@ class Client(Base):
     def _class_int_or_none(self) -> int | None:
         if not self.class_name_encr:
             return None
-        try:
-            return extract_number(self.class_name_encr)
-        except TypeError, ValueError:
-            return None
+        return extract_number(self.class_name_encr)
 
     def _recalculate_derived_fields(self) -> None:
         """
@@ -499,27 +497,41 @@ class Client(Base):
         """
         if not self.class_int_override:
             self.class_int_encr = self._class_int_or_none()
+            if self.class_name_encr and self.class_int_encr is None:
+                logger.warning(
+                    "Could not extract a grade integer from class_name_encr "
+                    f"for client {self.client_id}; document_shredding_date_encr "
+                    "will remain unset unless class_int_override is enabled.",
+                )
+
+        max_grade = (
+            config.school[self.school].end
+            if self.school in config.school
+            else MAX_GRADE
+        )
+        if self.class_int_encr is not None and not (
+            0 <= self.class_int_encr <= max_grade
+        ):
+            hint = (
+                ""
+                if self.class_int_override
+                else " Bitte class_name_encr prüfen oder class_int_override aktivieren."
+            )
+            raise ValueError(
+                f"Ungültige Jahrgangsstufe ({self.class_int_encr}) für Schule "
+                f"{self.school!r} (erlaubt: 0 bis {max_grade}).{hint}",
+            )
 
         # Calculate estimated_graduation_date_encr and document_shredding_date_encr
         self.estimated_graduation_date_encr = None
         self.document_shredding_date_encr = None
         if self.class_int_encr is not None and self.school in config.school:
-            try:
-                self.estimated_graduation_date_encr = (
-                    get_estimated_end_of_academic_year(
-                        grade_current=self.class_int_encr,
-                        grade_target=config.school[self.school].end,
-                    )
-                )
-                if self.estimated_graduation_date_encr:
-                    self.document_shredding_date_encr = get_date_destroy_records(
-                        self.estimated_graduation_date_encr,
-                    )
-            except (ValueError, TypeError, KeyError, AttributeError) as e:
-                logger.warning(
-                    f"Could not calculate estimated_graduation_date_encr or "
-                    f"document_shredding_date_encr for client {self.client_id}: {e}",
-                )
+            grad_date = get_estimated_end_of_academic_year(
+                grade_current=self.class_int_encr,
+                grade_target=config.school[self.school].end,
+            )
+            self.estimated_graduation_date_encr = grad_date
+            self.document_shredding_date_encr = get_date_destroy_records(grad_date)
 
         # Notenschutz flags
         self.nos_rs_ausn = bool(

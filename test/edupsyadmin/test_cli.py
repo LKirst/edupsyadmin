@@ -272,14 +272,14 @@ def test_set_client(capsys, mock_config, mock_webuntis, tmp_path):
     args = argparse.Namespace(
         database_url=database_url,
         client_ids=[1],
-        key_value_pairs=["street_encr=Veränderte Straße 5", "class_name_encr=42ab"],
+        key_value_pairs=["street_encr=Veränderte Straße 5", "class_name_encr=10ab"],
     )
     set_client_command.execute(args)
 
     # Assert
     client = clients_manager.get_decrypted_client(client_id=1)
     assert client.street_encr == "Veränderte Straße 5"
-    assert client.class_name_encr == "42ab"
+    assert client.class_name_encr == "10ab"
 
 
 # TODO: test inject_data
