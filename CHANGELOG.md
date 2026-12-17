@@ -1,3 +1,14 @@
+## 10.5.0 (2026-12-17)
+
+### Feat
+
+- **tui**: show client age at the top of editclient tui
+- **db**: validate class_int more carefully before deriving shredding_date
+
+### Fix
+
+- **db**: explicitly set nullable=False for lrst_last_test_date_encr
+
 ## 10.4.0 (2026-12-08)
 
 ### Feat
