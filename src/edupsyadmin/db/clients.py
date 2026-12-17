@@ -41,9 +41,10 @@ class SystemMetadata(Base):
 class Client(Base):
     __tablename__ = "clients"
 
-    # Variables of StringEncryptedType
-    # These variables cannot be optional (i.e. cannot be None) because if
-    # they were, the encryption functions would raise an exception.
+    # Encrypted columns use nullable=False (including Mapped[... | None] fields):
+    # EncryptedString/EncryptedInteger/EncryptedDate encrypt None as "" rather
+    # than storing SQL NULL to avoid leaking presence/absence metadata in SQLite,
+    # while EncryptedInteger and EncryptedDate decode "" back to None in Python.
     first_name_encr: Mapped[str] = mapped_column(
         EncryptedString,
         doc="Verschlüsselter Vorname des Klienten",
