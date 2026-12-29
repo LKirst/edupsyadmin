@@ -9,7 +9,6 @@ from typing import Any
 
 from edupsyadmin.__version__ import __version__
 from edupsyadmin.api.exceptions import ClientNotFoundError, MigrationError
-from edupsyadmin.api.migration_fs import migrate_to_stable_paths
 from edupsyadmin.core.config import config
 from edupsyadmin.core.logger import logger
 from edupsyadmin.core.paths import (
@@ -255,18 +254,6 @@ def main(argv: list[str] | None = None) -> int:
         logger.stop()
         logger.start(args.warn or "INFO")
     else:
-        # Migrate versioned paths to stable paths if necessary
-        if args.database_url.startswith("sqlite:///"):
-            db_path = normalize_path(args.database_url.removeprefix("sqlite:///"))
-        else:
-            db_path = Path(args.database_url)
-
-        migrate_to_stable_paths(
-            config_file=args.config_path,
-            salt_file=args.salt_path,
-            db_file=db_path,
-        )
-
         _handle_config_and_logging(args)
 
         if (result := _determine_app_username(args)) != 0:

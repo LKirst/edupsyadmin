@@ -1,5 +1,6 @@
 """Database encryption migration utilities."""
 
+import shutil
 from collections.abc import Iterator
 from importlib import resources
 from pathlib import Path
@@ -14,10 +15,19 @@ from sqlalchemy.orm import Session
 from sqlalchemy.orm.attributes import flag_modified
 
 from edupsyadmin.api.exceptions import MigrationError
-from edupsyadmin.api.migration_fs import create_db_backup
 from edupsyadmin.core.encrypt import encr
 from edupsyadmin.core.logger import logger
 from edupsyadmin.db.clients import Client
+
+
+def create_db_backup(db_path: Path) -> None:
+    """Create a backup of the database file."""
+    if not db_path.exists():
+        return
+
+    backup_path = db_path.with_suffix(".db.bak")
+    logger.info(f"Creating database backup at {backup_path}")
+    shutil.copy2(db_path, backup_path)
 
 
 def upgrade_db(database_url: str, salt_path: Path | None = None) -> None:

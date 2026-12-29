@@ -8,11 +8,33 @@ from sqlalchemy import create_engine, inspect, text
 
 from edupsyadmin.api.migration import (
     MigrationError,
+    create_db_backup,
     re_encrypt_all_data,
     upgrade_db,
 )
 from edupsyadmin.core.encrypt import encr
 from edupsyadmin.db.clients import Client
+
+
+def test_create_db_backup_existing_file(tmp_path: Path):
+    """Test that create_db_backup copies an existing database file."""
+    db_path = tmp_path / "edupsyadmin.db"
+    db_path.write_text("db-content", encoding="utf-8")
+
+    create_db_backup(db_path)
+
+    backup_path = tmp_path / "edupsyadmin.db.bak"
+    assert backup_path.exists()
+    assert backup_path.read_text(encoding="utf-8") == "db-content"
+
+
+def test_create_db_backup_missing_file(tmp_path: Path):
+    """Test that create_db_backup is a no-op when the database file is missing."""
+    db_path = tmp_path / "missing.db"
+
+    create_db_backup(db_path)
+
+    assert not (tmp_path / "missing.db.bak").exists()
 
 
 def test_upgrade_db_new_database(tmp_path: Path):
