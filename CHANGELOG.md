@@ -1,3 +1,15 @@
+## 11.0.0a0 (2026-12-29)
+
+### BREAKING CHANGE
+
+- Removed automatic migration from pre-v9 versioned directories and deleted edupsyadmin.migration_fs. Users ugrading from < v9 must run `edupsyadmin 10.5.0` once or copy their files to the stable paths manually.
+- Pre-v8.0 unversioned keyring entries are no longer read. Users upgrading from < v8 without must install edupsyadmin==10.5.0 and run `edupsyadmin rotate-key` or re-save their password in `edupsyadmin edit-config` before upgrading to v11.
+
+### Refactor
+
+- **api**: remove legacy migration_fs path migration
+- **encrypt**: remove legacy keyring parsers and OLD_KDF_ITERATIONS
+
 ## 10.5.0 (2026-12-17)
 
 ### Feat
