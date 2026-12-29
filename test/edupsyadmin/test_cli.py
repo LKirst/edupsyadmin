@@ -24,7 +24,7 @@ from edupsyadmin.api import managers
 from edupsyadmin.api.managers import ClientNotFoundError
 from edupsyadmin.api.migration import upgrade_db
 from edupsyadmin.api.taetigkeitsbericht_from_db import taetigkeitsbericht
-from edupsyadmin.cli import APP_UID, DEFAULT_DB_URL, main
+from edupsyadmin.cli import APP_UID, DEFAULT_DB_URL, _setup_encryption, main
 from edupsyadmin.cli.commands import copy_client as copy_client_command
 from edupsyadmin.cli.commands import (
     create_documentation as create_documentation_command,
@@ -516,6 +516,11 @@ def test_create_documentation_tui(mock_config, tmp_path):
 
         # Assert that the app was run
         mock_app_instance.run.assert_called_once()
+
+
+def test_setup_encryption_missing_keys_includes_upgrade_hint():
+    with pytest.raises(RuntimeError, match=r"edupsyadmin==10\.5\.0"):
+        _setup_encryption("missing_uid", "missing_user")
 
 
 class TestRotateKey:

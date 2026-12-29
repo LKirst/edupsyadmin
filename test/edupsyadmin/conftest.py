@@ -4,7 +4,6 @@ from collections.abc import Generator
 from datetime import date, datetime
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
 
 import keyring
 import keyring.errors
@@ -70,19 +69,8 @@ def monkeysession():
 
 @pytest.fixture(autouse=True, scope="function")
 def mock_keyring(monkeypatch):
-    """
-    A mock keyring that stores secrets in a dictionary, adapted to handle
-    JSON-encoded key lists for MultiFernet.
-    """
+    """A mock keyring that stores versioned keys in a dictionary."""
     store = {}
-
-    def get_credential(service, username):
-        password = store.get(f"{service}:{username}")
-        if password is None:
-            return None
-        cred = MagicMock()
-        cred.password = password
-        return cred
 
     def get_password(service, username):
         return store.get(f"{service}:{username}")
@@ -95,7 +83,6 @@ def mock_keyring(monkeypatch):
         store.pop(key, None)
 
     # Mock the main functions used by the app
-    monkeypatch.setattr(keyring, "get_credential", get_credential)
     monkeypatch.setattr(keyring, "get_password", get_password)
     monkeypatch.setattr(keyring, "set_password", set_password)
     monkeypatch.setattr(keyring, "delete_password", delete_password)

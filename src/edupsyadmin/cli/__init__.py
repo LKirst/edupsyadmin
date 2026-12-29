@@ -39,7 +39,10 @@ def _setup_encryption(app_uid: str, app_username: str) -> None:
             "No encryption keys found in keyring for "
             f"uid='{app_uid}', username='{app_username}'. "
             "Please set a password in the configuration editor first "
-            "(edupsyadmin edit-config).",
+            "(edupsyadmin edit-config). If you are upgrading from an older "
+            "version (< 8.0.0) without having rotated or reset your password, "
+            "install edupsyadmin==10.5.0 and run 'edupsyadmin rotate-key' or "
+            "re-save your password in 'edupsyadmin edit-config' first.",
         )
 
     try:

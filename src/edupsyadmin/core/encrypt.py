@@ -1,5 +1,4 @@
 import base64
-import json
 import logging
 import os
 import time
@@ -10,14 +9,13 @@ import keyring
 from cryptography.fernet import Fernet, MultiFernet
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
-from keyring.errors import KeyringError, PasswordDeleteError
+from keyring.errors import KeyringError
 from sqlalchemy import create_engine, text
 from sqlalchemy.exc import SQLAlchemyError
 
 from edupsyadmin.core.logger import logger
 
 DEFAULT_KDF_ITERATIONS: Final[int] = 600000
-OLD_KDF_ITERATIONS: Final[int] = 480000  # Needed for migration
 
 
 class Encryption:
@@ -76,37 +74,6 @@ def check_key_validity(key: bytes | None) -> bool:
         return True
 
 
-def _get_legacy_keys(uid: str, username: str) -> list[bytes]:
-    """
-    Retrieves a list of base64-encoded encryption keys from the keyring.
-
-    This uses the legacy format.
-    """
-    logger.debug(f"Retrieving keys for '{username}' from keyring (legacy format).")
-    backend = keyring.get_keyring()
-    logger.debug(f"Using keyring backend: '{backend.__class__.__name__}'")
-    cred = keyring.get_credential(uid, username)
-    key_data = cred.password if cred else None
-
-    if not key_data:
-        return []
-
-    try:
-        # New format: JSON list of base64-encoded keys
-        key_list_str = json.loads(key_data)
-        if isinstance(key_list_str, list):
-            return [k.encode("utf-8") for k in key_list_str]
-    except json.JSONDecodeError, AttributeError:
-        # Fallback for old format: single base64-encoded key
-        logger.debug(
-            "Could not decode as JSON, falling back to legacy single-key format.",
-        )
-        return [key_data.encode("utf-8")]
-
-    # Handle case where JSON is valid but not a list
-    return [key_data.encode("utf-8")]
-
-
 def _get_keyring_password(
     service: str,
     username: str,
@@ -129,9 +96,6 @@ def _get_keyring_password(
 def get_keys_from_keyring(uid: str, username: str) -> list[bytes]:
     """
     Retrieves a list of base64-encoded encryption keys from the keyring.
-
-    This functions supports versioned keys (new format) and falls back to
-    legacy formats (JSON list or single string) if versioned keys are not found.
     """
     debug_enabled = logger.isEnabledFor(logging.DEBUG)
     total_start = time.perf_counter() if debug_enabled else 0.0
@@ -150,8 +114,7 @@ def get_keys_from_keyring(uid: str, username: str) -> list[bytes]:
             debug_enabled=debug_enabled,
         )
         if not count_str:
-            # Fallback to legacy format
-            return _get_legacy_keys(uid, username)
+            return []
 
         count = int(count_str)
         keys = []
@@ -181,8 +144,6 @@ def set_keys_in_keyring(uid: str, username: str, keys: list[bytes]) -> None:
     Stores a list of base64-encoded encryption keys in the keyring.
 
     Keys are stored with version numbers for better reliability.
-    Legacy keys are no longer removed to avoid issues where keyring backends
-    might partially match service names.
 
     :param uid: Application unique identifier
     :param username: Username for keyring storage
@@ -260,20 +221,3 @@ def get_salt_from_db(database_url: str) -> bytes:
 
 # global encryption instance
 encr = Encryption()
-
-
-def delete_legacy_key_from_keyring(uid: str, username: str) -> None:
-    """
-    Deletes the legacy, non-versioned key for a given uid and username.
-
-    This function is intended for cleanup after migration to versioned keys.
-    It should be used with caution.
-    """
-    logger.debug(f"Attempting to delete legacy key for '{username}' with uid '{uid}'.")
-    try:
-        keyring.delete_password(uid, username)
-        logger.info(f"Successfully deleted legacy key for '{username}'.")
-    except PasswordDeleteError:
-        logger.info(f"No legacy key found for '{username}' to delete.")
-    except KeyringError as e:
-        logger.warning(f"An error occurred while deleting legacy key: {e}")

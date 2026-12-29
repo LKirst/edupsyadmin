@@ -15,7 +15,6 @@ from cryptography.fernet import Fernet
 from edupsyadmin.core.encrypt import (
     Encryption,
     check_key_validity,
-    delete_legacy_key_from_keyring,
     derive_key_from_password,
     encr,  # The global instance
     get_keys_from_keyring,
@@ -142,18 +141,10 @@ class TestKeyHelpers:
         assert retrieved_keys == generated_key_list
         assert isinstance(retrieved_keys, list)
 
-    def test_keyring_backward_compatibility_retrieval(self, generated_key):
-        """Test if get_keys can read the old single-key format."""
-        # Simulate old format: store a single key string directly
+    def test_keyring_ignores_legacy_single_key_format(self, generated_key):
+        """Test that legacy unversioned keyring entries are not read."""
         keyring.set_password(TEST_UID, TEST_USER, generated_key.decode("utf-8"))
-
-        # Use the new getter
-        retrieved_keys = get_keys_from_keyring(TEST_UID, TEST_USER)
-
-        # Should be a list containing the single key
-        assert isinstance(retrieved_keys, list)
-        assert len(retrieved_keys) == 1
-        assert retrieved_keys[0] == generated_key
+        assert get_keys_from_keyring(TEST_UID, TEST_USER) == []
 
     def test_keyring_missing_key(self):
         # Clean up any potential key from other tests
@@ -228,15 +219,6 @@ def test_get_keys_from_keyring_keyring_error(monkeypatch):
 def test_get_keys_from_keyring_value_error(monkeypatch):
     monkeypatch.setattr(keyring, "get_password", lambda *a, **kw: "not-an-int")
     assert get_keys_from_keyring("uid", "user") == []
-
-
-def test_delete_legacy_key_keyring_error(monkeypatch):
-    def mock_delete_password(*args, **kwargs):
-        raise keyring.errors.KeyringError("Delete error")
-
-    monkeypatch.setattr(keyring, "delete_password", mock_delete_password)
-    # Should log warning and not crash
-    delete_legacy_key_from_keyring("uid", "user")
 
 
 def test_get_keys_from_keyring_logs_timing_at_debug(
