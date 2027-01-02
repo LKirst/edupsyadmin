@@ -1,3 +1,9 @@
 sphinx-rtd-theme>=3.0.0
 sphinx
 sphinx-design
+cryptography>=50
+keyring>=25.7
+py-yaml12>=0.2
+pydantic>=2.13
+python-dateutil>=2.9
+sqlalchemy>=2.1
